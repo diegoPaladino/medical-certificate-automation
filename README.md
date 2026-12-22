@@ -2,7 +2,7 @@
 
 A Python desktop application that helps school staff process medical certificates, validate student records, and prepare absence justifications in a school administration portal.
 
-**Current version: 1.3.17.** Built for a Brazilian school workflow, with a Portuguese interface and Windows scanner integration.
+**Current version: 1.3.18.** Built for a Brazilian school workflow, with a Portuguese interface and Windows scanner integration.
 
 ## What it does
 
