@@ -35,7 +35,7 @@ from student_sync import atualizar_base_diaria, base_atualizada_hoje
 
 
 APP_DIR = Path(__file__).resolve().parent
-APP_VERSION = "1.3.17"
+APP_VERSION = "1.3.18"
 ARQUIVOS_TEMPORARIOS = tempfile.TemporaryDirectory(prefix="leitor_atestado_")
 GEMUL_LOGIN_URL = "https://gemul-aparecida.com.br/login.asp"
 GEMUL_ATESTADO_URL = "https://gemul-aparecida.com.br/app/sca_justificativa_faltas.asp"
@@ -1463,6 +1463,9 @@ class LeitorAtestadoApp:
         self.operacoes_ativas = 0
         self.timeline_botoes: Dict[str, tk.Button] = {}
         self.timeline_conectores: List[tk.Label] = []
+        self.menu_flutuante = None
+        self.menu_botoes: Dict[str, tk.Button] = {}
+        self.menu_conectores: List[tk.Label] = []
         self.timeline_status: Dict[str, str] = {}
         self.timeline_pisca = False
         self.timeline_pisca_after = None
@@ -1475,6 +1478,7 @@ class LeitorAtestadoApp:
         self.arquivo_var = tk.StringVar(value="")
         self.status_var = tk.StringVar(value=f"{len(self.alunos)} alunos carregados.")
         self._montar_interface()
+        self.abrir_menu_flutuante()
         self.carregar_log_recente()
         if self.usuario_var.get().strip() and self.senha_var.get().strip():
             self.root.after(500, self.abrir_gemul_thread)
@@ -1511,6 +1515,9 @@ class LeitorAtestadoApp:
         self.root.after(0, focar)
 
     def _montar_interface(self):
+        barra_menu = tk.Menu(self.root)
+        barra_menu.add_command(label="Menu flutuante", command=self.abrir_menu_flutuante)
+        self.root.configure(menu=barra_menu)
         self.root.columnconfigure(0, weight=1)
         self.root.columnconfigure(1, minsize=330)
         self.root.rowconfigure(5, weight=1)
@@ -1592,7 +1599,33 @@ class LeitorAtestadoApp:
         )
         ttk.Label(self.root, textvariable=self.status_var).grid(row=6, column=0, columnspan=2, sticky="ew", padx=10, pady=(0, 8))
 
-    def criar_timeline(self, master):
+    def abrir_menu_flutuante(self):
+        if self.menu_flutuante is not None and self.menu_flutuante.winfo_exists():
+            self.menu_flutuante.deiconify()
+            self.menu_flutuante.attributes("-topmost", True)
+            self.menu_flutuante.lift()
+            return
+
+        janela = tk.Toplevel(self.root)
+        self.menu_flutuante = janela
+        janela.title("Leitor de Atestado - Acoes rapidas")
+        janela.resizable(False, False)
+        janela.attributes("-topmost", True)
+        # Closing the palette hides it; the main menu can restore it.
+        janela.protocol("WM_DELETE_WINDOW", janela.withdraw)
+        frame = ttk.Frame(janela, padding=8)
+        frame.pack(fill="both", expand=True)
+        self.menu_botoes.clear()
+        self.menu_conectores.clear()
+        self.criar_timeline(frame, flutuante=True)
+        janela.update_idletasks()
+        largura = janela.winfo_reqwidth()
+        x = max(0, (janela.winfo_screenwidth() - largura) // 2)
+        janela.geometry(f"+{x}+40")
+
+    def criar_timeline(self, master, flutuante=False):
+        botoes = self.menu_botoes if flutuante else self.timeline_botoes
+        conectores = self.menu_conectores if flutuante else self.timeline_conectores
         etapas = [
             ("escanear", "Escanear", self.escanear_thread),
             ("ler_ia", "Ler com IA", self.ler_ia_thread),
@@ -1618,12 +1651,12 @@ class LeitorAtestadoApp:
                 cursor="hand2",
             )
             botao.pack(side="left")
-            self.timeline_botoes[chave] = botao
-            self.timeline_status[chave] = "pendente"
+            botoes[chave] = botao
+            self.timeline_status.setdefault(chave, "pendente")
             if i < len(etapas) - 1:
                 conector = tk.Label(master, text=">", padx=5, bg=ttk.Style(master).lookup("TFrame", "background") or "SystemButtonFace", fg="#8b96a3")
                 conector.pack(side="left")
-                self.timeline_conectores.append(conector)
+                conectores.append(conector)
         self.atualizar_timeline()
 
     def atualizar_timeline(self):
@@ -1633,13 +1666,17 @@ class LeitorAtestadoApp:
             "concluido": ("#31b86b", "#ffffff"),
             "erro": ("#ff1f1f", "#ffffff") if self.timeline_pisca else ("#ffd0d0", "#8d1111"),
         }
-        for chave, botao in self.timeline_botoes.items():
-            fundo, texto = cores.get(self.timeline_status.get(chave, "pendente"), cores["pendente"])
-            botao.configure(bg=fundo, fg=texto, activebackground=fundo, activeforeground=texto)
-        for i, conector in enumerate(self.timeline_conectores):
-            anteriores = list(self.timeline_botoes)[: i + 1]
-            cor = "#31b86b" if all(self.timeline_status.get(chave) == "concluido" for chave in anteriores) else "#8b96a3"
-            conector.configure(fg=cor)
+        for botoes, conectores in (
+            (self.timeline_botoes, self.timeline_conectores),
+            (self.menu_botoes, self.menu_conectores),
+        ):
+            for chave, botao in botoes.items():
+                fundo, texto = cores.get(self.timeline_status.get(chave, "pendente"), cores["pendente"])
+                botao.configure(bg=fundo, fg=texto, activebackground=fundo, activeforeground=texto)
+            for i, conector in enumerate(conectores):
+                anteriores = list(botoes)[: i + 1]
+                cor = "#31b86b" if all(self.timeline_status.get(chave) == "concluido" for chave in anteriores) else "#8b96a3"
+                conector.configure(fg=cor)
         self.controlar_pisca_timeline()
 
     def controlar_pisca_timeline(self):

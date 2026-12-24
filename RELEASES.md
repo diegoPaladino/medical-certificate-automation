@@ -1,5 +1,11 @@
 # Releases
 
+## v1.3.18 - 2026-11-18
+
+- Adiciona menu flutuante sempre acima das janelas comuns com as seis acoes do fluxo.
+- Sincroniza as cores de andamento, conclusao e erro entre o menu flutuante e a janela principal.
+- Permite mover e fechar o menu flutuante e reabri-lo pela opcao Menu flutuante da janela principal.
+
 ## v1.3.17 - 2026-10-29
 
 - Refaz o login quando a sessao expira com a janela aberta, inclusive antes de preencher o atestado.
